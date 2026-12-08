@@ -1,3 +1,6 @@
+from send2trash import send2trash
+
+
 def format_ukuran(total_byte):
     """Mengubah ukuran dalam byte menjadi teks yang mudah dibaca (B/KB/MB/GB)."""
     satuan = ["B", "KB", "MB", "GB"]
@@ -32,4 +35,27 @@ def hitung_statistik(kelompok):
     return {
         "jumlah_duplikat": jumlah_duplikat,
         "potensi_hemat_byte": potensi_hemat,
+    }
+
+def pindahkan_ke_trash(daftar_path):
+    """Memindahkan berkas ke Recycle Bin/Trash dengan aman.
+
+    Mengembalikan laporan jumlah sukses, jumlah gagal,
+    dan daftar berkas yang gagal beserta alasannya.
+    """
+    sukses = 0
+    gagal = []
+
+    for path in daftar_path:
+        try:
+            send2trash(path)
+            sukses = sukses + 1
+        except Exception as error:
+            # Misalnya berkas sedang dibuka aplikasi lain atau sudah tidak ada
+            gagal.append({"path": path, "alasan": str(error)})
+
+    return {
+        "jumlah_sukses": sukses,
+        "jumlah_gagal": len(gagal),
+        "daftar_gagal": gagal,
     }
