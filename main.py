@@ -30,7 +30,8 @@ class App(ctk.CTk):
         self._build_kartu()  
         self._build_tabs()  
         self._build_footer()  
-        self._tampilkan_pesan_awal()  
+        self._tampilkan_pesan_awal()
+        self.btn_scan.configure(command=self.mulai_scan)
 
     # bikin control panel: button pilih folder, filter, slider, tombol scan
     def _build_kontrol(self):
@@ -83,8 +84,7 @@ class App(ctk.CTk):
         self.btn_scan.configure(state="normal")  # state Siap
 
 
-    # ===== PART 2: kartu ringkasan, tab hasil, footer (tombol hapus) =====
-    # built statistik card
+    # built summary card
     def _build_kartu(self):
         f = ctk.CTkFrame(self, fg_color="transparent")
         f.pack(fill="x", padx=16, pady=4)
@@ -101,7 +101,7 @@ class App(ctk.CTk):
             lbl.pack(pady=(0, 10))
             self.nilai[judul] = lbl
 
-    # built tab: isi sama & nama mirip
+    # built tab hasil: isi sama & nama mirip
     def _build_tabs(self):
         self.tabview = ctk.CTkTabview(self)
         self.tabview.pack(fill="both", expand=True, padx=16, pady=8)
@@ -131,6 +131,101 @@ class App(ctk.CTk):
                          text="Pilih folder lalu klik Mulai Scan",
                          text_color="gray").pack(pady=30)
 
+    # mulai scan di thread
+    def mulai_scan(self):
+        if not self.folder:
+            return
+        self._kunci(True)
+        self.lbl_status.configure(text="Scanning...")
+        kategori = self.seg_kategori.get()
+        threshold = self.slider.get() / 100
+        threading.Thread(target=self._worker,
+                         args=(self.folder, kategori, threshold),
+                         daemon=True).start()
+ 
+    def _worker(self, folder, kategori, threshold):
+        """Jalan di thread terpisah; hasil dikirim ke UI lewat after()."""
+        try:
+            semua = scanner.scan_folder(folder)#, kategori)
+            isi = scanner.cari_duplikat(semua)
+            mirip = matcher_cleaner.cari_nama_mirip(semua, threshold)
+            self.after(0, self._scan_selesai, semua, isi, mirip, None)
+        except Exception as e:  # menghindari UI crash
+            self.after(0, self._scan_selesai, [], [], [], e)
+
+    # mengatur state button
+    def _kunci(self, kunci):
+        for w in self.kontrol:
+            w.configure(state="disabled" if kunci else "normal")
+        if kunci:
+            self.btn_hapus.configure(state="disabled")
+            self.progress.grid()
+            self.progress.start()
+        else:
+            self.progress.stop()
+            self.progress.grid_remove()
+
+    # scan selesai ubah summary card dan tab dengan hasil scan
+    def _scan_selesai(self, semua, isi, mirip, error):
+        self._kunci(False) 
+        if error:
+            self.lbl_status.configure(text="Scan gagal.")
+            messagebox.showerror("Error", f"Scan gagal:\n{error}")
+            return
+ 
+        # berkas paling lama = asli (urutan pertama, tidak tercentang)
+        isi = [sorted(g, key=lambda x: x.get("waktu_ubah", "")) for g in (isi or [])]
+        mirip = mirip or []
+ 
+        stat = matcher_cleaner.hitung_statistik(isi)
+        self.nilai["Total Di-scan"].configure(text=str(len(semua)))
+        self.nilai["Jumlah Duplikat"].configure(text=str(stat["jumlah_duplikat"]))
+        self.nilai["Potensi Hemat"].configure(
+            text=matcher_cleaner.format_ukuran(stat["potensi_hemat_byte"]))
+ 
+        self.checks = []
+        self._render(TAB_ISI, isi, auto_centang=True)
+        self._render(TAB_MIRIP, mirip, auto_centang=False)
+ 
+        if not isi and not mirip:
+            self.lbl_status.configure(text="Tidak ada duplikat ditemukan")
+        else:
+            self.lbl_status.configure(
+                text=f"{len(isi)} kelompok isi sama, {len(mirip)} kelompok nama mirip")
+        self._update_tombol_hapus()
+
+    # render tab hasil
+    def _render(self, tab, kelompok, auto_centang):
+        sf = self.scroll[tab]
+        for w in sf.winfo_children():
+            w.destroy()
+        if not kelompok:
+            ctk.CTkLabel(sf, text="Tidak ada duplikat ditemukan",
+                         text_color="gray").pack(pady=30)
+            return
+        for i, grup in enumerate(kelompok, 1):
+            kotak = ctk.CTkFrame(sf)
+            kotak.pack(fill="x", padx=4, pady=6)
+            total = sum(f["ukuran_byte"] for f in grup)
+            ctk.CTkLabel(
+                kotak, anchor="w", font=ctk.CTkFont(weight="bold"),
+                text=f"Kelompok {i} · {len(grup)} berkas · "
+                     f"{matcher_cleaner.format_ukuran(total)}",
+            ).pack(fill="x", padx=10, pady=(8, 2))
+            for j, f in enumerate(grup):
+                var = tk.BooleanVar(value=auto_centang and j > 0)
+                label = (f"{f['nama']}  "
+                         f"({matcher_cleaner.format_ukuran(f['ukuran_byte'])}, "
+                         f"{f.get('waktu_ubah', '-')})\n{f['path']}")
+                ctk.CTkCheckBox(kotak, text=label, variable=var,
+                                command=self._update_tombol_hapus).pack(
+                    anchor="w", padx=14, pady=4)
+                self.checks.append((var, f))
+
+    # set button hapus
+    def _update_tombol_hapus(self):
+        ada = any(v.get() for v, _ in self.checks)
+        self.btn_hapus.configure(state="normal" if ada else "disabled")
 
 if __name__ == "__main__":
     App().mainloop()
