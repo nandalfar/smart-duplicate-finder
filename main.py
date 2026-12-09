@@ -31,7 +31,6 @@ class App(ctk.CTk):
         self._build_tabs()  
         self._build_footer()  
         self._tampilkan_pesan_awal()
-        self.btn_scan.configure(command=self.mulai_scan)
 
     # bikin control panel: button pilih folder, filter, slider, tombol scan
     def _build_kontrol(self):
@@ -59,7 +58,7 @@ class App(ctk.CTk):
         self.slider.grid(row=1, column=3, padx=5, pady=(0, 10))
  
         self.btn_scan = ctk.CTkButton(f, text="Mulai Scan", width=120,
-                                      state="disabled")
+                                      state="disabled", command=self.mulai_scan)
         self.btn_scan.grid(row=1, column=4, padx=10, pady=(0, 10))
  
         self.progress = ctk.CTkProgressBar(f, mode="indeterminate")
@@ -82,7 +81,7 @@ class App(ctk.CTk):
         self.folder = path
         self.lbl_path.configure(text=path)
         self.btn_scan.configure(state="normal")  # state Siap
-
+        
 
     # built summary card
     def _build_kartu(self):
@@ -122,6 +121,7 @@ class App(ctk.CTk):
         self.btn_hapus = ctk.CTkButton(
             f, text="Hapus ke Recycle Bin", state="disabled",
             fg_color="#c0392b", hover_color="#962d22")
+        self.btn_hapus.configure(command=self.hapus)
         self.btn_hapus.pack(side="right")
 
     # menampilkan pesan awal sebelum di scan
@@ -226,6 +226,28 @@ class App(ctk.CTk):
     def _update_tombol_hapus(self):
         ada = any(v.get() for v, _ in self.checks)
         self.btn_hapus.configure(state="normal" if ada else "disabled")
+
+    # hapus yang dipilih ke recycle bin
+    def hapus(self):
+        paths = list(dict.fromkeys(f["path"] for v, f in self.checks if v.get()))
+        if not paths:
+            return
+        ok = messagebox.askyesno(
+            "Konfirmasi",
+            f"{len(paths)} berkas akan dipindahkan ke Recycle Bin.\n\n"
+            "Apakah Anda yakin?", icon="warning")
+        if not ok:
+            return
+        try:
+            lap = matcher_cleaner.pindahkan_ke_trash(paths)
+        except Exception as e:  # noqa: BLE001
+            messagebox.showerror("Error", f"Penghapusan gagal:\n{e}")
+            return
+        pesan = f"Berhasil: {lap['jumlah_sukses']}\nGagal: {lap['jumlah_gagal']}"
+        for g in lap["daftar_gagal"][:10]:
+            pesan += f"\n- {g['path']} ({g['alasan']})"
+        messagebox.showinfo("Hasil penghapusan", pesan)
+        self.mulai_scan()  # perbarui summary dan tab result
 
 if __name__ == "__main__":
     App().mainloop()
