@@ -27,8 +27,12 @@ class App(ctk.CTk):
         self.kontrol = []  # widget yang dikunci saat scanning
  
         self._build_kontrol()
+        self._build_kartu()  
+        self._build_tabs()  
+        self._build_footer()  
+        self._tampilkan_pesan_awal()  
 
-    # bikin button pilih folder, filter, slider, tombol scan
+    # bikin control panel: button pilih folder, filter, slider, tombol scan
     def _build_kontrol(self):
         f = ctk.CTkFrame(self)
         f.pack(fill="x", padx=16, pady=(16, 8))
@@ -77,6 +81,55 @@ class App(ctk.CTk):
         self.folder = path
         self.lbl_path.configure(text=path)
         self.btn_scan.configure(state="normal")  # state Siap
+
+
+    # ===== PART 2: kartu ringkasan, tab hasil, footer (tombol hapus) =====
+    # built statistik card
+    def _build_kartu(self):
+        f = ctk.CTkFrame(self, fg_color="transparent")
+        f.pack(fill="x", padx=16, pady=4)
+        self.nilai = {}
+        for i, judul in enumerate(["Total Di-scan", "Jumlah Duplikat",
+                                   "Potensi Hemat"]):
+            f.grid_columnconfigure(i, weight=1, uniform="kartu")
+            kartu = ctk.CTkFrame(f)
+            kartu.grid(row=0, column=i, sticky="ew", padx=4)
+            ctk.CTkLabel(kartu, text=judul, text_color="gray").pack(
+                pady=(10, 0))
+            lbl = ctk.CTkLabel(kartu, text="-",
+                               font=ctk.CTkFont(size=24, weight="bold"))
+            lbl.pack(pady=(0, 10))
+            self.nilai[judul] = lbl
+
+    # built tab: isi sama & nama mirip
+    def _build_tabs(self):
+        self.tabview = ctk.CTkTabview(self)
+        self.tabview.pack(fill="both", expand=True, padx=16, pady=8)
+        self.tabview.add(TAB_ISI)
+        self.tabview.add(TAB_MIRIP)
+        self.scroll = {}
+        for nama in (TAB_ISI, TAB_MIRIP):
+            sf = ctk.CTkScrollableFrame(self.tabview.tab(nama))
+            sf.pack(fill="both", expand=True)
+            self.scroll[nama] = sf
+
+    # footer untuk hapus file
+    def _build_footer(self):
+        f = ctk.CTkFrame(self, fg_color="transparent")
+        f.pack(fill="x", padx=16, pady=(0, 16))
+        self.lbl_status = ctk.CTkLabel(f, text="", anchor="w")
+        self.lbl_status.pack(side="left", fill="x", expand=True)
+        self.btn_hapus = ctk.CTkButton(
+            f, text="Hapus ke Recycle Bin", state="disabled",
+            fg_color="#c0392b", hover_color="#962d22")
+        self.btn_hapus.pack(side="right")
+
+    # menampilkan pesan awal sebelum di scan
+    def _tampilkan_pesan_awal(self):
+        for tab in (TAB_ISI, TAB_MIRIP):
+            ctk.CTkLabel(self.scroll[tab],
+                         text="Pilih folder lalu klik Mulai Scan",
+                         text_color="gray").pack(pady=30)
 
 
 if __name__ == "__main__":
