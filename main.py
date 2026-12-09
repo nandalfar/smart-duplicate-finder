@@ -1,7 +1,7 @@
 import threading
 import tkinter as tk
 from tkinter import filedialog, messagebox
- 
+
 import customtkinter as ctk
  
 import scanner
@@ -146,7 +146,7 @@ class App(ctk.CTk):
     def _worker(self, folder, kategori, threshold):
         """Jalan di thread terpisah; hasil dikirim ke UI lewat after()."""
         try:
-            semua = scanner.scan_folder(folder)#, kategori)
+            semua = scanner.kumpulkan_file(folder, kategori)
             isi = scanner.cari_duplikat(semua)
             mirip = matcher_cleaner.cari_nama_mirip(semua, threshold)
             self.after(0, self._scan_selesai, semua, isi, mirip, None)
