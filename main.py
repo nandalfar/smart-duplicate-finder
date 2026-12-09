@@ -1,7 +1,8 @@
+import os, subprocess, sys # buat buka file 
 import threading
 import tkinter as tk
 from tkinter import filedialog, messagebox
- 
+
 import customtkinter as ctk
  
 import scanner
@@ -146,7 +147,7 @@ class App(ctk.CTk):
     def _worker(self, folder, kategori, threshold):
         """Jalan di thread terpisah; hasil dikirim ke UI lewat after()."""
         try:
-            semua = scanner.scan_folder(folder)#, kategori)
+            semua = scanner.kumpulkan_file(folder, kategori)
             isi = scanner.cari_duplikat(semua)
             mirip = matcher_cleaner.cari_nama_mirip(semua, threshold)
             self.after(0, self._scan_selesai, semua, isi, mirip, None)
@@ -217,9 +218,15 @@ class App(ctk.CTk):
                 label = (f"{f['nama']}  "
                          f"({matcher_cleaner.format_ukuran(f['ukuran_byte'])}, "
                          f"{f.get('waktu_ubah', '-')})\n{f['path']}")
-                ctk.CTkCheckBox(kotak, text=label, variable=var,
-                                command=self._update_tombol_hapus).pack(
-                    anchor="w", padx=14, pady=4)
+                baris = ctk.CTkFrame(kotak, fg_color="transparent")
+                baris.pack(fill="x", padx=14, pady=4)
+                ctk.CTkCheckBox(baris, text=label, variable=var,
+                                command=self._update_tombol_hapus).pack(side="left")
+                ctk.CTkButton(baris, text="Buka", width=60,
+                                command=lambda p=f["path"]: self.buka_file(p)).pack(side="right")
+                # ctk.CTkCheckBox(kotak, text=label, variable=var,
+                #                 command=self._update_tombol_hapus).pack(
+                #     anchor="w", padx=14, pady=4)
                 self.checks.append((var, f))
 
     # set button hapus
@@ -249,6 +256,17 @@ class App(ctk.CTk):
         messagebox.showinfo("Hasil penghapusan", pesan)
         self.mulai_scan()  # perbarui summary dan tab result
 
+    # buka file
+    def buka_file(self, path):
+        try:
+            if sys.platform.startswith("win"):
+                os.startfile(path)
+            elif sys.platform == "darwin":
+                subprocess.Popen(["open", path])
+            else:
+                subprocess.Popen(["xdg-open", path])
+        except Exception as e:
+            messagebox.showerror("Error", f"Tidak bisa membuka berkas:\n{e}")
 if __name__ == "__main__":
     App().mainloop()
  
