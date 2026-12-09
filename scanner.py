@@ -14,39 +14,79 @@ def hitung_jejak(path):
 
 
 def scan_folder(folder):
-    sudah_ada = {}
+    # Hasil: daftar dict berisi nama, path, dan ukuran_byte
+    daftar_file = []
+    folder = os.path.abspath(folder)  
 
-    for lokasi, _, daftar_file in os.walk(folder):
-        for nama in daftar_file:
+    for lokasi, _, daftar_nama in os.walk(folder):
+        for nama in daftar_nama:
             path = os.path.join(lokasi, nama)
             try:
-                jejak_file = hitung_jejak(path)
+                ukuran = os.path.getsize(path)
             except OSError:
                 print("Tidak bisa dibaca:", path)
                 continue
 
+            daftar_file.append({"nama": nama, "path": path, "ukuran_byte": ukuran})
+
+    return daftar_file
+
+
+def cari_duplikat(daftar_file):
+    # Langkah 1: kelompokkan menurut ukuran
+    per_ukuran = {}
+    for berkas in daftar_file:
+        ukuran = berkas["ukuran_byte"]
+        if ukuran == 0:
+            continue  # berkas kosong dilewati
+
+        if ukuran in per_ukuran:
+            per_ukuran[ukuran].append(berkas)
+        else:
+            per_ukuran[ukuran] = [berkas]
+
+    # Langkah 2: baca isi berkas  yang ukurannya kembar
+    sudah_ada = {}
+    for berkas_seukuran in per_ukuran.values():
+        if len(berkas_seukuran) == 1:
+            continue  
+
+        for berkas in berkas_seukuran:
+            try:
+                jejak_file = hitung_jejak(berkas["path"])
+            except OSError:
+                print("Tidak bisa dibaca:", berkas["path"])
+                continue
+
             if jejak_file in sudah_ada:
-                sudah_ada[jejak_file].append(path)
+                sudah_ada[jejak_file].append(berkas)
             else:
-                sudah_ada[jejak_file] = [path]
+                sudah_ada[jejak_file] = [berkas]
 
-    return sudah_ada
+    # Langkah 3: ambil yang isinya benar-benar memiliki kembaran
+    kelompok = []
+    for grup in sudah_ada.values():
+        if len(grup) >= 2:
+            grup.sort(key=lambda berkas: len(berkas["nama"]))
+            kelompok.append(grup)
 
+    return kelompok
 
-
+#Testing di Vscode
 if __name__ == "__main__":
     folder = input("Folder yang mau dicek: ").strip().strip('"')
 
     if not os.path.isdir(folder):
         print("Folder tidak ditemukan.")
     else:
-        hasil = scan_folder(folder)
+        daftar_file = scan_folder(folder)
+        kelompok = cari_duplikat(daftar_file)
         jumlah = 0
 
-        for daftar_path in hasil.values():
-            for path in daftar_path[1:]:
-                print("\nDUPLIKAT:", path)
-                print("sama dengan:", daftar_path[0])
+        for grup in kelompok:
+            for berkas in grup[1:]:
+                print("\nDUPLIKAT:", berkas["path"])
+                print("sama dengan:", grup[0]["path"])
                 jumlah += 1
 
         print("\nTotal duplikat:", jumlah)
